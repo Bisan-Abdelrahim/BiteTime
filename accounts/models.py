@@ -15,3 +15,8 @@ class User(AbstractUser):
         choices=Role.choices,
         default=Role.CUSTOMER,
     )
+
+    avatar = models.ImageField(
+        upload_to="users/avatars/",
+        blank=True,
+    )

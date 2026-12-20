@@ -36,7 +36,11 @@ urlpatterns = [
     path(
     "api/v1/staff/",
     include("staff.urls"),
-),
+    ),
+    path(
+        "api/v1/menu/",
+        include("menu.urls"),
+    ),
 ]
 
 if settings.DEBUG:

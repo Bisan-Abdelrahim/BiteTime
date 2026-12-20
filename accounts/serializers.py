@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from common.validators import validate_image_size
 
 User = get_user_model()
 
@@ -50,3 +51,13 @@ class RegisterSerializer(serializers.ModelSerializer):
             role=User.Role.CUSTOMER,
             **validated_data,
         )
+class ChefAvatarSerializer(serializers.ModelSerializer):
+
+    avatar = serializers.ImageField(
+        required=True,
+        validators=[validate_image_size],
+    )
+
+    class Meta:
+        model = User
+        fields = ("avatar",)

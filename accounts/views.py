@@ -14,10 +14,27 @@ from rest_framework_simplejwt.views import (
 )
 
 from .serializers import RegisterSerializer
+from rest_framework.parsers import MultiPartParser, FormParser
+
+from .permissions import IsChef
+from .serializers import ChefAvatarSerializer
 
 User = get_user_model()
 
+class ChefAvatarUploadView(generics.UpdateAPIView):
 
+    serializer_class = ChefAvatarSerializer
+
+    permission_classes = [IsChef]
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    http_method_names = ["patch", "options"]
+
+    def get_object(self):
+        return self.request.user
+
+    
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
