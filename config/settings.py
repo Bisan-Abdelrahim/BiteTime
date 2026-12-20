@@ -25,6 +25,26 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
+
+def exclude_join_code_sql(record):
+    # Django's SQL debug records can contain bound values as well as raw SQL.
+    return "join_code" not in str(getattr(record, "sql", "")).lower()
+
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "session_secrets": {
+            "()": "django.utils.log.CallbackFilter",
+            "callback": exclude_join_code_sql,
+        },
+    },
+    "loggers": {
+        "django.db.backends": {"filters": ["session_secrets"]},
+    },
+}
+
 ALLOWED_HOSTS = os.getenv(
     "ALLOWED_HOSTS", ""
 ).split(",")

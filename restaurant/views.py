@@ -14,7 +14,8 @@ from .serializers import (
     TableSelectionSerializer,
 )
 from .services import select_table, NoAvailableWaiter
-
+from .serializers import WaiterCallSerializer
+from .services import call_waiter
 
 class TableListView(generics.ListAPIView):
 
@@ -51,6 +52,7 @@ class TableSelectionView(APIView):
             session, created = select_table(
                 customer=request.user,
                 table_id=serializer.validated_data["table_id"],
+                join_code=serializer.validated_data.get("join_code"),
             )
 
         except Table.DoesNotExist:
@@ -79,12 +81,35 @@ class TableSelectionView(APIView):
                 "table_id": session.table_id,
                 "table_number": session.table.number,
                 "session_id": session.id,
+                "join_code": session.join_code,
                 "waiter": {
                     "id": waiter.id,
                     "name": waiter.get_full_name() or waiter.username,
                 },
                 "is_new_session": created,
             },
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class WaiterCallCreateView(APIView):
+
+    permission_classes = [IsCustomer]
+
+    def post(self, request, session_id):
+
+        waiter_call, created = call_waiter(
+            customer=request.user,
+            session_id=session_id,
+        )
+
+        return Response(
+            WaiterCallSerializer(waiter_call).data,
             status=(
                 status.HTTP_201_CREATED
                 if created
