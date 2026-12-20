@@ -1,17 +1,26 @@
 
+import secrets
+
 from django.db import transaction
 from django.utils import timezone
 
 from .models import Table, TableSession
 from staff.models import WaiterShift
-
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+from .models import WaiterCall
 
 class NoAvailableWaiter(Exception):
     pass
 
 
+class JoinCodeRequired(APIException):
+    status_code = 409
+    default_detail = "A join code is required for this table."
+    default_code = "join_code_required"
+
+
 @transaction.atomic
-def select_table(customer, table_id):
+def select_table(customer, table_id, join_code=None):
 
     # Lock the selected table to prevent duplicate sessions.
     table = Table.objects.select_for_update().get(
@@ -20,12 +29,22 @@ def select_table(customer, table_id):
     )
 
     # Reuse an existing active session.
-    existing_session = TableSession.objects.filter(
+    existing_session = TableSession.objects.select_for_update(of=("self",)).filter(
         table=table,
         status=TableSession.Status.ACTIVE,
     ).select_related("assigned_waiter").first()
 
     if existing_session:
+        if existing_session.assigned_waiter_id is None:
+            raise NoAvailableWaiter
+        if existing_session.customers.filter(pk=customer.pk).exists():
+            return existing_session, False
+        if not join_code:
+            raise JoinCodeRequired
+        if not join_code.isascii() or not secrets.compare_digest(
+            join_code, existing_session.join_code
+        ):
+            raise PermissionDenied("Incorrect join code.")
         existing_session.customers.add(customer)
         return existing_session, False
 
@@ -71,3 +90,28 @@ def select_table(customer, table_id):
     session.customers.add(customer)
 
     return session, True
+
+@transaction.atomic
+def call_waiter(*, customer, session_id):
+
+    session = TableSession.objects.select_for_update().filter(
+        id=session_id,
+        status=TableSession.Status.ACTIVE,
+        customers=customer,
+    ).first()
+
+    if session is None:
+        raise NotFound("Active table session not found.")
+
+    if session.assigned_waiter_id is None:
+        raise ValidationError("No waiter assigned.")
+
+    waiter_call, created = WaiterCall.objects.get_or_create(
+        table_session=session,
+        status=WaiterCall.Status.PENDING,
+        defaults={
+            "requested_by": customer,
+        },
+    )
+
+    return waiter_call, created
