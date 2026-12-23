@@ -11,6 +11,13 @@ from .modification_views import (
     OrderModificationRejectView,
 )
 
+from .workflow_views import (
+    QueueOrderView,
+    StartPrepView,
+    MarkReadyView,
+    ServeOrderView,
+)
+
 
 urlpatterns = [
     path(
@@ -37,5 +44,25 @@ urlpatterns = [
         "<int:order_id>/modifications/<int:modification_id>/reject/",
         OrderModificationRejectView.as_view(),
         name="order-modification-reject",
+    ),
+    path(
+        "<int:pk>/queue/",
+        QueueOrderView.as_view(),
+        name="order-queue",
+    ),
+    path(
+        "<int:pk>/start-prep/",
+        StartPrepView.as_view(),
+        name="order-start-prep",
+    ),
+    path(
+        "<int:pk>/mark-ready/",
+        MarkReadyView.as_view(),
+        name="order-mark-ready",
+    ),
+    path(
+        "<int:pk>/serve/",
+        ServeOrderView.as_view(),
+        name="order-serve",
     ),
 ]
