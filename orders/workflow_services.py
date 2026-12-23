@@ -1,0 +1,144 @@
+from django.db import transaction
+from django.db.models import prefetch_related_objects
+from django.utils import timezone
+
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+)
+
+from restaurant.models import TableSession
+from kitchen.services import calculate_estimated_ready_at
+
+from .models import Order, OrderModification
+from .selectors import order_items_prefetch
+
+
+class InvalidOrderTransition(APIException):
+
+    status_code = 409
+    default_detail = "Invalid order status transition."
+    default_code = "invalid_order_transition"
+
+
+TRANSITION_RULES = {
+    "queue": {
+        "role": "WAITER",
+        "from": Order.Status.PLACED,
+        "to": Order.Status.QUEUED,
+    },
+    "start-prep": {
+        "role": "CHEF",
+        "from": Order.Status.QUEUED,
+        "to": Order.Status.IN_PREP,
+    },
+    "mark-ready": {
+        "role": "CHEF",
+        "from": Order.Status.IN_PREP,
+        "to": Order.Status.READY,
+    },
+    "serve": {
+        "role": "WAITER",
+        "from": Order.Status.READY,
+        "to": Order.Status.SERVED,
+    },
+}
+
+
+@transaction.atomic
+def transition_order(*, user, order_id, action):
+
+    rule = TRANSITION_RULES.get(action)
+
+    if rule is None:
+        raise InvalidOrderTransition("Unknown action.")
+
+    if user.role != rule["role"]:
+        raise PermissionDenied(
+            "You cannot perform this action."
+        )
+
+    session_id = (
+        Order.objects.filter(pk=order_id)
+        .values_list("table_session_id", flat=True)
+        .first()
+    )
+
+    if session_id is None:
+        raise NotFound("Order not found.")
+
+    session = TableSession.objects.select_for_update().get(
+        pk=session_id
+    )
+
+    order = Order.objects.select_for_update().get(
+        pk=order_id,
+        table_session=session,
+    )
+
+    if user.role == "WAITER":
+
+        if session.assigned_waiter_id != user.pk:
+            raise NotFound("Order not found.")
+
+    if session.status != TableSession.Status.ACTIVE:
+        raise InvalidOrderTransition(
+            "Table session is closed."
+        )
+
+    if order.status != rule["from"]:
+        raise InvalidOrderTransition(
+            f"Cannot perform '{action}' "
+            f"while order is {order.status}."
+        )
+
+    if action == "queue":
+
+        pending_modifications = (
+            OrderModification.objects.filter(
+                order=order,
+                status=OrderModification.Status.PENDING,
+            ).exists()
+        )
+
+        if pending_modifications:
+            raise InvalidOrderTransition(
+                "Pending customer approval."
+            )
+
+    order.status = rule["to"]
+
+    update_fields = ["status"]
+    now = timezone.now()
+
+    if action == "start-prep":
+
+        order.prep_started_at = now
+
+        order.estimated_ready_at = (
+            calculate_estimated_ready_at(
+                order,
+                now=now,
+            )
+        )
+
+        update_fields.extend([
+            "prep_started_at",
+            "estimated_ready_at",
+        ])
+
+    elif action == "serve":
+
+        order.completed_at = now
+
+        update_fields.append("completed_at")
+
+    order.save(update_fields=update_fields)
+
+    prefetch_related_objects(
+        [order],
+        order_items_prefetch(),
+    )
+
+    return order
