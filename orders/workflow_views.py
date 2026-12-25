@@ -19,9 +19,7 @@ class OrderTransitionView(APIView):
             action=self.action,
         )
 
-        return Response(
-            OrderSerializer(order).data
-        )
+        return Response(OrderSerializer(order).data)
 
 
 class QueueOrderView(OrderTransitionView):
@@ -46,3 +44,9 @@ class ServeOrderView(OrderTransitionView):
 
     permission_classes = [IsWaiter]
     action = "serve"
+
+
+class CancelOrderView(OrderTransitionView):
+
+    permission_classes = [IsWaiter]
+    action = "cancel"
