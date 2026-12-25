@@ -1,10 +1,11 @@
-
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsWaiter
+from config.exceptions import Conflict
 
 from .services import (
     start_waiter_shift,
@@ -25,9 +26,9 @@ class StartShiftView(APIView):
             shift = start_waiter_shift(request.user)
 
         except ShiftAlreadyActive:
-            return Response(
-                {"detail": "You already have an active shift."},
-                status=status.HTTP_409_CONFLICT,
+            raise Conflict(
+                "You already have an active shift.",
+                code="shift_already_active",
             )
 
         return Response(
@@ -50,20 +51,15 @@ class EndShiftView(APIView):
             shift = end_waiter_shift(request.user)
 
         except NoActiveShift:
-            return Response(
-                {"detail": "You don't have an active shift."},
-                status=status.HTTP_400_BAD_REQUEST,
+            raise ValidationError(
+                "You don't have an active shift."
             )
 
         except ActiveSessionsExist:
-            return Response(
-                {
-                    "detail": (
-                        "You cannot end your shift while "
-                        "you have active table sessions."
-                    )
-                },
-                status=status.HTTP_409_CONFLICT,
+            raise Conflict(
+                "You cannot end your shift while "
+                "you have active table sessions.",
+                code="active_sessions_exist",
             )
 
         return Response(

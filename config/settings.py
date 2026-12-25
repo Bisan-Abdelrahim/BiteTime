@@ -34,14 +34,38 @@ def exclude_join_code_sql(record):
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+
     "filters": {
         "session_secrets": {
             "()": "django.utils.log.CallbackFilter",
             "callback": exclude_join_code_sql,
         },
     },
+
+    "formatters": {
+        "structured": {
+            "format": "%(message)s",
+        },
+    },
+
+    "handlers": {
+        "audit_console": {
+            "class": "logging.StreamHandler",
+            "formatter": "structured",
+            "level": "INFO",
+        },
+    },
+
     "loggers": {
-        "django.db.backends": {"filters": ["session_secrets"]},
+        "django.db.backends": {
+            "filters": ["session_secrets"],
+        },
+
+        "bitetime.audit": {
+            "handlers": ["audit_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 
@@ -76,6 +100,7 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
+    "config.middleware.AuditLoggingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -171,6 +196,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "EXCEPTION_HANDLER": (
+        "config.exceptions.custom_exception_handler"
+    ),
 }
 
 SIMPLE_JWT = {
