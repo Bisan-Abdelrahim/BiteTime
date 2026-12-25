@@ -97,13 +97,35 @@ class OrderTests(APITestCase):
         self.assertFalse(Order.objects.exists())
 
     def test_shared_orders_load_in_two_queries(self):
+
         self.session.customers.add(self.other)
-        for _ in range(2):
-            create_order(customer=self.customer, **self.payload)
+
+        first_order = create_order(
+           customer=self.customer,
+           **self.payload,
+        )
+
+        first_order.status = Order.Status.SERVED
+        first_order.save(update_fields=["status"])
+
+        create_order(
+        customer=self.customer,
+        **self.payload,
+        )
+
         with self.assertNumQueries(2):
-            data = OrderSerializer(get_orders_for_user(self.other), many=True).data
+
+            data = OrderSerializer(
+               get_orders_for_user(self.other),
+               many=True,
+            ).data
+
         self.assertEqual(len(data), 2)
-        self.assertEqual(data[0]["items"][0]["menu_item_name"], "Soup")
+
+        self.assertEqual(
+            data[0]["items"][0]["menu_item_name"],
+            "Soup",
+        )
 
     def test_table_list_serializes_active_session(self):
         response = self.client.get(reverse("table-list"))

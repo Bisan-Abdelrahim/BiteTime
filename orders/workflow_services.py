@@ -25,23 +25,31 @@ class InvalidOrderTransition(APIException):
 TRANSITION_RULES = {
     "queue": {
         "role": "WAITER",
-        "from": Order.Status.PLACED,
+        "from": (Order.Status.PLACED,),
         "to": Order.Status.QUEUED,
     },
     "start-prep": {
         "role": "CHEF",
-        "from": Order.Status.QUEUED,
+        "from": (Order.Status.QUEUED,),
         "to": Order.Status.IN_PREP,
     },
     "mark-ready": {
         "role": "CHEF",
-        "from": Order.Status.IN_PREP,
+        "from": (Order.Status.IN_PREP,),
         "to": Order.Status.READY,
     },
     "serve": {
         "role": "WAITER",
-        "from": Order.Status.READY,
+        "from": (Order.Status.READY,),
         "to": Order.Status.SERVED,
+    },
+    "cancel": {
+        "role": "WAITER",
+        "from": (
+            Order.Status.PLACED,
+            Order.Status.QUEUED,
+        ),
+        "to": Order.Status.CANCELLED,
     },
 }
 
@@ -87,7 +95,7 @@ def transition_order(*, user, order_id, action):
             "Table session is closed."
         )
 
-    if order.status != rule["from"]:
+    if order.status not in rule["from"]:
         raise InvalidOrderTransition(
             f"Cannot perform '{action}' "
             f"while order is {order.status}."
@@ -95,14 +103,11 @@ def transition_order(*, user, order_id, action):
 
     if action == "queue":
 
-        pending_modifications = (
-            OrderModification.objects.filter(
-                order=order,
-                status=OrderModification.Status.PENDING,
-            ).exists()
-        )
+        if OrderModification.objects.filter(
+            order=order,
+            status=OrderModification.Status.PENDING,
+        ).exists():
 
-        if pending_modifications:
             raise InvalidOrderTransition(
                 "Pending customer approval."
             )
@@ -117,10 +122,7 @@ def transition_order(*, user, order_id, action):
         order.prep_started_at = now
 
         order.estimated_ready_at = (
-            calculate_estimated_ready_at(
-                order,
-                now=now,
-            )
+            calculate_estimated_ready_at(order, now=now)
         )
 
         update_fields.extend([
@@ -128,11 +130,21 @@ def transition_order(*, user, order_id, action):
             "estimated_ready_at",
         ])
 
-    elif action == "serve":
+    elif action in ("serve", "cancel"):
 
         order.completed_at = now
-
         update_fields.append("completed_at")
+
+    if action == "cancel":
+
+        OrderModification.objects.filter(
+            order=order,
+            status=OrderModification.Status.PENDING,
+        ).update(
+            status=OrderModification.Status.REJECTED,
+            decided_by=user,
+            decided_at=now,
+        )
 
     order.save(update_fields=update_fields)
 
