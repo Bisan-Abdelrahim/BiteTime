@@ -1,5 +1,6 @@
 from django.db.models import Exists, OuterRef
 
+from drf_spectacular.utils import extend_schema_view
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -7,7 +8,9 @@ from rest_framework.exceptions import NotFound
 
 from accounts.permissions import IsCustomer
 from config.exceptions import Conflict
+from config.schema import operation
 
+from .schema import TableSelectionResultSerializer
 from .models import Table, TableSession
 
 from .serializers import (
@@ -23,6 +26,12 @@ from .services import (
 )
 
 
+@extend_schema_view(
+    get=operation(
+        "Tables", "List active tables", "CUSTOMER", {200: TableListSerializer(many=True)},
+        description="Includes occupancy without exposing join codes.",
+    ),
+)
 class TableListView(generics.ListAPIView):
 
     serializer_class = TableListSerializer
@@ -45,6 +54,19 @@ class TableListView(generics.ListAPIView):
         )
 
 
+@extend_schema_view(
+    post=operation(
+        "Tables", "Select a table", "CUSTOMER",
+        {200: TableSelectionResultSerializer, 201: TableSelectionResultSerializer},
+        request=TableSelectionSerializer,
+        description="Create a session (201) or join an existing one (200). "
+                    "Only new members of an occupied table need its case-sensitive join code.",
+        errors={
+            400: "Invalid table selection.", 403: "Wrong role or incorrect join code.",
+            404: "Table missing or inactive.", 409: "Join code required or no waiter available.",
+        },
+    ),
+)
 class TableSelectionView(APIView):
 
     permission_classes = [IsCustomer]
@@ -105,6 +127,14 @@ class TableSelectionView(APIView):
         )
 
 
+@extend_schema_view(
+    post=operation(
+        "Waiter calls", "Call the assigned waiter", "CUSTOMER in the active session",
+        {200: WaiterCallSerializer, 201: WaiterCallSerializer},
+        description="Returns the pending call (200) or creates one (201).",
+        errors={400: "No waiter assigned.", 404: "Active session not found."},
+    ),
+)
 class WaiterCallCreateView(APIView):
 
     permission_classes = [IsCustomer]

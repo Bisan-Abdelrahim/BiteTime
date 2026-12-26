@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 
+from drf_spectacular.utils import extend_schema_view
 from rest_framework import serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -11,11 +12,19 @@ from accounts.permissions import IsCustomer, IsWaiter
 from orders.models import Order
 from orders.selectors import get_orders_for_user
 from orders.serializers import OrderSerializer
+from config.schema import operation
 
+from .schema import ClosedSessionSerializer, SessionSummarySerializer
 from .models import TableSession
 from .session_services import close_table_session
 
 
+@extend_schema_view(
+    get=operation(
+        "Table sessions", "Get a session summary", "CUSTOMER member or assigned WAITER",
+        {200: SessionSummarySerializer}, errors=(404,),
+    ),
+)
 class SessionSummaryView(APIView):
 
     permission_classes = [IsCustomer | IsWaiter]
@@ -80,6 +89,17 @@ class CloseSessionSerializer(serializers.Serializer):
         return value
 
 
+@extend_schema_view(
+    patch=operation(
+        "Table sessions", "Close a paid session", "Assigned WAITER",
+        {200: ClosedSessionSerializer}, request=CloseSessionSerializer,
+        description="Set payment_confirmed to true. Repeating the request returns the closed session.",
+        errors={
+            400: "Payment confirmation required.", 404: "Session not found.",
+            409: "Unfinished orders or pending waiter calls remain.",
+        },
+    ),
+)
 class SessionCloseView(APIView):
 
     permission_classes = [IsWaiter]

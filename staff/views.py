@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_view
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -6,7 +7,9 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsWaiter
 from config.exceptions import Conflict
+from config.schema import operation
 
+from .schema import EndedShiftSerializer, StartedShiftSerializer
 from .services import (
     start_waiter_shift,
     end_waiter_shift,
@@ -16,6 +19,12 @@ from .services import (
 )
 
 
+@extend_schema_view(
+    post=operation(
+        "Waiter shifts", "Start a shift", "WAITER", {201: StartedShiftSerializer},
+        errors={409: "A shift is already active."},
+    ),
+)
 class StartShiftView(APIView):
 
     permission_classes = [IsAuthenticated, IsWaiter]
@@ -41,6 +50,12 @@ class StartShiftView(APIView):
         )
 
 
+@extend_schema_view(
+    post=operation(
+        "Waiter shifts", "End a shift", "WAITER", {200: EndedShiftSerializer},
+        errors={400: "No active shift.", 409: "Active table sessions remain assigned."},
+    ),
+)
 class EndShiftView(APIView):
 
     permission_classes = [IsAuthenticated, IsWaiter]

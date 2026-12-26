@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 
+from drf_spectacular.utils import extend_schema_view
 from rest_framework import generics, status
 from rest_framework.exceptions import (
     ValidationError,
@@ -16,12 +17,24 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
+from config.schema import operation
+
+from .schema import (
+    LoginSerializer, LogoutResultSerializer, RefreshTokenSerializer, TokenPairSerializer,
+)
 from .serializers import RegisterSerializer
 
 
 User = get_user_model()
 
 
+@extend_schema_view(
+    post=operation(
+        "Authentication", "Register a customer", "Public", {201: RegisterSerializer},
+        request=RegisterSerializer, errors=(400, 401),
+        description="Passwords must match. Supplying an invalid bearer token returns 401.",
+    ),
+)
 class RegisterView(generics.CreateAPIView):
 
     queryset = User.objects.all()
@@ -29,16 +42,35 @@ class RegisterView(generics.CreateAPIView):
     permission_classes = [AllowAny]
 
 
+@extend_schema_view(
+    post=operation(
+        "Authentication", "Sign in", "Public", {200: TokenPairSerializer},
+        request=LoginSerializer, errors=(400, 401),
+    ),
+)
 class LoginView(TokenObtainPairView):
 
     permission_classes = [AllowAny]
 
 
+@extend_schema_view(
+    post=operation(
+        "Authentication", "Rotate a refresh token", "Public", {200: TokenPairSerializer},
+        request=RefreshTokenSerializer, errors=(400, 401),
+    ),
+)
 class RefreshView(TokenRefreshView):
 
     permission_classes = [AllowAny]
 
 
+@extend_schema_view(
+    post=operation(
+        "Authentication", "Sign out", "Authenticated", {205: LogoutResultSerializer},
+        request=RefreshTokenSerializer, errors=(400, 403),
+        description="Blacklist the signed-in user's refresh token.",
+    ),
+)
 class LogoutView(APIView):
 
     permission_classes = [IsAuthenticated]
