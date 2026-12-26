@@ -17,15 +17,32 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
+from common.views import ImageUploadView
 from config.schema import operation
 
 from .schema import (
     LoginSerializer, LogoutResultSerializer, RefreshTokenSerializer, TokenPairSerializer,
 )
-from .serializers import RegisterSerializer
+from .permissions import IsChef
+from .serializers import ChefAvatarSerializer, RegisterSerializer
 
 
 User = get_user_model()
+
+
+@extend_schema_view(
+    patch=operation(
+        "Chef profile", "Replace your avatar", "CHEF",
+        {200: ChefAvatarSerializer}, request=ChefAvatarSerializer, errors=(400, 415),
+        description="Upload an image up to 5 MiB as the multipart avatar field.",
+    ),
+)
+class ChefAvatarUploadView(ImageUploadView):
+    serializer_class = ChefAvatarSerializer
+    permission_classes = [IsChef]
+
+    def get_object(self):
+        return self.request.user
 
 
 @extend_schema_view(

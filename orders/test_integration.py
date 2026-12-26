@@ -138,7 +138,11 @@ class RestaurantIntegrationTests(APITestCase):
 
         call_id = response.data["id"]
 
-        # 4. Customer places order
+        # 4. Customer chooses an available item from the authenticated menu.
+        menu = self.client.get(reverse("menu-list"))
+        self.assertEqual(menu.status_code, 200)
+        dish = next(item for item in menu.data if item["id"] == self.dish.pk)
+        self.assertTrue(dish["is_available"])
 
         response = self.client.post(
             reverse("order-list-create"),
@@ -146,7 +150,7 @@ class RestaurantIntegrationTests(APITestCase):
                 "table_session_id": session_id,
                 "items": [
                     {
-                        "menu_item_id": self.dish.pk,
+                        "menu_item_id": dish["id"],
                         "quantity": 1,
                     }
                 ],

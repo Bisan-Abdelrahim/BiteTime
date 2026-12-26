@@ -28,6 +28,7 @@ ERRORS = {
     403: "Insufficient permissions.",
     404: "Resource not found or outside your scope.",
     409: "Operation conflicts with the current state.",
+    415: "A multipart/form-data image upload is required.",
     500: "Unexpected server error.",
 }
 
