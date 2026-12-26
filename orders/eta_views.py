@@ -1,8 +1,10 @@
+from drf_spectacular.utils import extend_schema_view
 from rest_framework import serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from accounts.permissions import IsChef
+from config.schema import operation
 
 from .serializers import OrderSerializer
 from .eta_services import update_estimated_ready_at
@@ -16,6 +18,13 @@ class ETAUpdateSerializer(serializers.Serializer):
     )
 
 
+@extend_schema_view(
+    patch=operation(
+        "Order workflow", "Update the estimated ready time", "CHEF", {200: OrderSerializer},
+        request=ETAUpdateSerializer, errors=(400, 404, 409),
+        description="Set minutes remaining for an IN_PREP order in an active session.",
+    ),
+)
 class OrderETAUpdateView(APIView):
 
     permission_classes = [IsChef]

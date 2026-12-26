@@ -78,6 +78,7 @@ ALLOWED_HOSTS = os.getenv(
 
 INSTALLED_APPS = [
     # Django Apps
+    "drf_spectacular",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -199,6 +200,9 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": (
         "config.exceptions.custom_exception_handler"
     ),
+    "DEFAULT_SCHEMA_CLASS": (
+        "drf_spectacular.openapi.AutoSchema"
+    ),
 }
 
 SIMPLE_JWT = {
@@ -211,3 +215,30 @@ SIMPLE_JWT = {
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "BiteTime API",
+    "DESCRIPTION": (
+        "Restaurant ordering and live kitchen workflow API. Use the access JWT as "
+        "a Bearer token. Refresh rotates the token pair and blacklists the old refresh token.\n\n"
+        "Errors include status_code, code, detail, errors and request_id. "
+        "Validation errors may contain a field map or a list of messages. "
+        "Use the X-Request-ID response header to correlate requests with logs."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    # The two PATCH bodies are complete commands with mandatory fields.
+    "COMPONENT_SPLIT_PATCH": False,
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "orders.schema.order_constraints",
+    ],
+    "ENUM_NAME_OVERRIDES": {
+        "OrderStatus": "orders.models.Order.Status",
+        "ModificationStatus": "orders.models.OrderModification.Status",
+        "SessionStatus": "restaurant.models.TableSession.Status",
+        "WaiterCallStatus": "restaurant.models.WaiterCall.Status",
+    },
+}
