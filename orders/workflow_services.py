@@ -154,3 +154,45 @@ def transition_order(*, user, order_id, action):
     )
 
     return order
+
+@transaction.atomic
+def mark_order_ready_automatically(*, order_id):
+
+    session_id = (
+        Order.objects.filter(pk=order_id)
+        .values_list("table_session_id", flat=True)
+        .first()
+    )
+
+    if session_id is None:
+        return False
+
+    session = TableSession.objects.select_for_update().get(
+        pk=session_id
+    )
+
+    order = (
+        Order.objects.select_for_update()
+        .filter(pk=order_id, table_session=session)
+        .first()
+    )
+
+    if order is None:
+        return False
+
+    if session.status != TableSession.Status.ACTIVE:
+        return False
+
+    if order.status != Order.Status.IN_PREP:
+        return False
+
+    if order.estimated_ready_at is None:
+        return False
+
+    if timezone.now() < order.estimated_ready_at:
+        return False
+
+    order.status = Order.Status.READY
+    order.save(update_fields=["status"])
+
+    return True

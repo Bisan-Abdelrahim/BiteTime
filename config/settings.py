@@ -253,5 +253,8 @@ CELERY_TASK_IGNORE_RESULT = True
 
 
 CELERY_BEAT_SCHEDULE = {
-    
+    "check-ready-orders-every-30-seconds": {
+        "task": "kitchen.tasks.check_ready_orders",
+        "schedule": 30.0,
+    },
 }
