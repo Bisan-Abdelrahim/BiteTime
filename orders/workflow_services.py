@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
+from notifications.services import schedule_order_notification
 
 from rest_framework.exceptions import (
     APIException,
@@ -148,6 +149,12 @@ def transition_order(*, user, order_id, action):
 
     order.save(update_fields=update_fields)
 
+    if action in ("start-prep", "mark-ready"):
+        schedule_order_notification(
+            order_id=order.pk,
+            status=order.status,
+        )
+
     prefetch_related_objects(
         [order],
         order_items_prefetch(),
@@ -194,5 +201,10 @@ def mark_order_ready_automatically(*, order_id):
 
     order.status = Order.Status.READY
     order.save(update_fields=["status"])
+
+    schedule_order_notification(
+    order_id=order.pk,
+    status=order.status,
+)
 
     return True
