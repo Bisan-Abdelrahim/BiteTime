@@ -78,6 +78,7 @@ ALLOWED_HOSTS = os.getenv(
 
 INSTALLED_APPS = [
     # Django Apps
+    "notifications.apps.NotificationsConfig",
     "drf_spectacular",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -258,3 +259,7 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 30.0,
     },
 }
+
+# Email Configuration
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "notifications@bitetime.example"
