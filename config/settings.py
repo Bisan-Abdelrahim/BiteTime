@@ -242,3 +242,16 @@ SPECTACULAR_SETTINGS = {
         "WaiterCallStatus": "restaurant.models.WaiterCall.Status",
     },
 }
+
+# Celery Configuration
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL")
+
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True
+
+
+CELERY_BEAT_SCHEDULE = {
+    
+}
