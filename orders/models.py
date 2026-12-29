@@ -56,6 +56,11 @@ class Order(models.Model):
         null=True,
         blank=True,
     )
+    archived_at = models.DateTimeField(
+    null=True,
+    blank=True,
+    db_index=True,
+    )
 
     class Meta:
         ordering = ["-placed_at"]

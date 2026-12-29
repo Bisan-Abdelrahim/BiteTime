@@ -33,7 +33,11 @@ class OrderAdmin(admin.ModelAdmin):
         "placed_at",
     )
 
-    list_filter = ("status", "table_number")
+    list_filter = (
+    "status",
+    "table_number",
+    ("archived_at", admin.EmptyFieldListFilter),
+    )
 
     search_fields = ("customer__username",)
 
