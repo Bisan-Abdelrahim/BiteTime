@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from celery.schedules import crontab
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -253,10 +254,16 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_IGNORE_RESULT = True
 
 
+CELERY_TIMEZONE = "Asia/Jerusalem"
+
 CELERY_BEAT_SCHEDULE = {
     "check-ready-orders-every-30-seconds": {
         "task": "kitchen.tasks.check_ready_orders",
         "schedule": 30.0,
+    },
+    "archive-completed-orders-daily": {
+        "task": "orders.tasks.archive_completed_orders",
+        "schedule": crontab(hour=0, minute=0),
     },
 }
 
