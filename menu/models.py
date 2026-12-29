@@ -71,6 +71,13 @@ class MenuItem(models.Model):
         null=True,
         blank=True,
     )
+    station = models.ForeignKey(
+    "kitchen.KitchenStation",
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name="menu_items",
+)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

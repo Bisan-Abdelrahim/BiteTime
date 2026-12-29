@@ -1,3 +1,14 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import KitchenStation
+
+
+@admin.register(KitchenStation)
+class KitchenStationAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "name",
+        "backlog_limit_minutes",
+    )
+
+    search_fields = ("name",)
